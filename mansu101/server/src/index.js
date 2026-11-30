@@ -12,6 +12,12 @@ import { AuthService } from './auth.js';
 import { HealthMonitor } from './health.js';
 import { BrowserManager, findChromium } from './engine/browser.js';
 import { createApi } from './routes.js';
+import { createAccountService } from './rumble/account-service.js';
+import { createProxyService } from './rumble/proxy-service.js';
+import { createVideoService } from './rumble/video-service.js';
+import { createGeminiService } from './rumble/gemini-service.js';
+import { createSessionManager } from './rumble/session-manager.js';
+import { createRumbleApi } from './rumble/routes.js';
 import { initRealtime } from './realtime.js';
 
 import { createGoogleService } from './integrations/google.js';
@@ -159,6 +165,11 @@ async function main() {
   const browser = new BrowserManager({ bus });
   const audits = createAuditService({ store, bus, browser });
   const reports = createReportService({ store, bus, google, sites });
+  const accounts = createAccountService({ store, bus });
+  const proxies = createProxyService({ store, bus });
+  const videos = createVideoService({ store, bus });
+  const gemini = createGeminiService({ store, bus });
+  const sessions = createSessionManager({ store, bus, accounts, proxies, videos });
 
   const handlers = buildJobHandlers({ store, google, audits, reports, sites, campaignService, bus });
   const scheduler = new Scheduler({ store, bus, handlers });
@@ -213,6 +224,8 @@ async function main() {
     store, sites, google, keywords, campaigns: campaignService, content, audits, reports,
     scheduler, health, auth, bus,
   });
+  const rumbleApi = createRumbleApi({ accounts, proxies, videos, sessions, gemini, bus, store });
+  app.use('/api/rumble', auth.authenticateRequest.bind(auth), rumbleApi);
   app.use('/api', api);
 
   const indexHtml = path.join(config.webDist, 'index.html');
@@ -299,6 +312,7 @@ async function main() {
     health.stop();
     clearInterval(maintenanceTimer);
     io.close();
+    await sessions.stopAll().catch(() => {});
     await browser.close('shutdown').catch(() => {});
     await new Promise((resolve) => server.close(resolve));
     await store.close().catch(() => {});

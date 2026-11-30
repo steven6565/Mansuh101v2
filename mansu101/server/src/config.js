@@ -41,16 +41,19 @@ export const config = {
   dataDir: path.resolve(ROOT_DIR, env.DATA_DIR || 'data'),
   databaseUrl: env.DATABASE_URL || 'sqlite:./data/visitor.db',
   retentionDays: int(env.RETENTION_DAYS, 90),
-  chromiumPath: env.CHROMIUM_PATH || '',
+  chromiumPath: env.CHROMIUM_PATH || env.BROWSER_PATH || '',
   browserHeadless: bool(env.BROWSER_HEADLESS, true),
   maxConcurrency: Math.max(1, Math.min(8, int(env.MAX_CONCURRENCY, 4))),
+  maxSessions: Math.max(1, Math.min(15, int(env.MAX_SESSIONS, 15))),
   browserIdleCloseMs: int(env.BROWSER_IDLE_CLOSE_MS, 120000),
   chromiumExtraArgs: (env.CHROMIUM_EXTRA_ARGS || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  geminiApiKey: (env.GEMINI_API_KEY || '').trim(),
+  geminiModel: (env.GEMINI_MODEL || '').trim(),
   webDist: path.resolve(ROOT_DIR, 'web/dist'),
-  appName: 'Visitor',
+  appName: process.env.APP_NAME || 'Mansuh101V2',
   version: '2.0.0',
 };
 
