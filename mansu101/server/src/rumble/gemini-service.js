@@ -1,19 +1,75 @@
 import crypto from 'node:crypto';
 import { config } from '../config.js';
+import { vault } from '../lib/vault.js';
 
 const DRAFT_KIND = 'rumbleCommentDraft';
+const CONFIG_KIND = 'rumbleGeminiConfig';
+const CONFIG_ID = 'default';
 
 function now() { return new Date().toISOString(); }
 
-function model() {
+function defaultModel() {
   return config.geminiModel || 'gemini-1.5-flash';
 }
 
+function maskKey(key) {
+  if (!key) return null;
+  if (key.length <= 8) return '••••';
+  return `${key.slice(0, 4)}••••${key.slice(-4)}`;
+}
+
+function friendlyError(error) {
+  const message = error?.message || String(error);
+  if (/API key not valid|invalid api key/i.test(message)) return 'Invalid API key.';
+  if (/401/.test(message)) return 'Authentication failed. Check the API key.';
+  if (/403/.test(message)) return 'Access forbidden. The key may be restricted or revoked.';
+  if (/429|quota/i.test(message)) return 'Quota exceeded or rate limited. Try again later.';
+  if (/400/.test(message)) return 'Bad request. The selected model may be unsupported.';
+  if (/500/.test(message)) return 'Gemini service error. Try again later.';
+  if (/timeout|aborted/i.test(message)) return 'Network timeout while contacting Gemini.';
+  return message;
+}
+
+async function fetchWithRetry(url, options, retries = 2) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(url, options);
+      if (response.status === 429 || response.status >= 500) {
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+          continue;
+        }
+      }
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  throw lastError || new Error('Gemini request failed');
+}
+
 export function createGeminiService({ store, bus }) {
-  async function callGemini(prompt) {
-    if (!config.geminiApiKey) throw new Error('GEMINI_API_KEY is not configured');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model())}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
-    const response = await fetch(url, {
+  async function loadConfig() {
+    return store.getEntity(CONFIG_KIND, CONFIG_ID);
+  }
+
+  async function resolveCredentials(override = {}) {
+    const saved = await loadConfig();
+    const apiKey = override.apiKey || (saved?.apiKeyEncrypted ? vault.decrypt(saved.apiKeyEncrypted) : null) || config.geminiApiKey || null;
+    const model = override.model || saved?.model || defaultModel();
+    return { apiKey, model, saved };
+  }
+
+  async function callGemini(prompt, override = {}) {
+    const { apiKey, model } = await resolveCredentials(override);
+    if (!apiKey) throw new Error('Missing API key. Configure Gemini first.');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetchWithRetry(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -23,11 +79,12 @@ export function createGeminiService({ store, bus }) {
     });
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Gemini request failed (${response.status}): ${text.slice(0, 300)}`);
+      const error = new Error(`Gemini request failed (${response.status}): ${text.slice(0, 300)}`);
+      error.status = response.status;
+      throw error;
     }
     const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((part) => part.text).join('\n') || '';
-    return text;
+    return data?.candidates?.[0]?.content?.parts?.map((part) => part.text).join('\n') || '';
   }
 
   function parseJson(text) {
@@ -41,8 +98,96 @@ export function createGeminiService({ store, bus }) {
   }
 
   return {
-    configured: () => Boolean(config.geminiApiKey),
-    model: () => model(),
+    configured: async () => {
+      const { apiKey } = await resolveCredentials();
+      return Boolean(apiKey);
+    },
+    model: async () => {
+      const { model } = await resolveCredentials();
+      return model;
+    },
+    async getConfig() {
+      const saved = await loadConfig();
+      const apiKey = saved?.apiKeyEncrypted ? vault.decrypt(saved.apiKeyEncrypted) : config.geminiApiKey;
+      return {
+        configured: Boolean(apiKey),
+        maskedKey: maskKey(apiKey),
+        model: saved?.model || (config.geminiModel || defaultModel()),
+        lastConnectedAt: saved?.lastConnectedAt || null,
+        lastError: saved?.lastError || null,
+        source: saved?.apiKeyEncrypted ? 'stored' : (config.geminiApiKey ? 'env' : 'none'),
+      };
+    },
+    async saveConfig(input = {}) {
+      const saved = await loadConfig() || { id: CONFIG_ID, createdAt: now() };
+      if (input.apiKey) saved.apiKeyEncrypted = vault.encrypt(String(input.apiKey));
+      if (input.model) saved.model = String(input.model);
+      saved.updatedAt = now();
+      await store.putEntity(CONFIG_KIND, saved);
+      bus.log('GEMINI CONFIG SAVED', { type: 'ai' });
+      return this.getConfig();
+    },
+    async removeConfig() {
+      const saved = await loadConfig();
+      if (saved) {
+        saved.apiKeyEncrypted = null;
+        saved.lastError = null;
+        saved.updatedAt = now();
+        await store.putEntity(CONFIG_KIND, saved);
+      }
+      bus.log('GEMINI CONFIG REMOVED', { type: 'ai' });
+      return this.getConfig();
+    },
+    async testConnection(input = {}) {
+      const { apiKey, model } = await resolveCredentials(input);
+      if (!apiKey) {
+        const saved = await loadConfig() || { id: CONFIG_ID, createdAt: now() };
+        saved.lastError = 'Missing API key.';
+        saved.updatedAt = now();
+        await store.putEntity(CONFIG_KIND, saved);
+        return { ok: false, message: 'Missing API key.', model };
+      }
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const response = await fetchWithRetry(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with OK.' }] }], generationConfig: { maxOutputTokens: 8 } }),
+        });
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(`Gemini request failed (${response.status}): ${text.slice(0, 300)}`);
+        }
+        const saved = await loadConfig() || { id: CONFIG_ID, createdAt: now() };
+        saved.lastConnectedAt = now();
+        saved.lastError = null;
+        if (input.model) saved.model = input.model;
+        if (input.apiKey) saved.apiKeyEncrypted = vault.encrypt(String(input.apiKey));
+        saved.updatedAt = now();
+        await store.putEntity(CONFIG_KIND, saved);
+        bus.log('GEMINI CONNECTION TEST SUCCEEDED', { type: 'ai', level: 'success' });
+        return { ok: true, message: 'Connection successful.', model };
+      } catch (error) {
+        const saved = await loadConfig() || { id: CONFIG_ID, createdAt: now() };
+        saved.lastError = friendlyError(error);
+        saved.updatedAt = now();
+        await store.putEntity(CONFIG_KIND, saved);
+        bus.log(`GEMINI CONNECTION TEST FAILED — ${saved.lastError}`, { type: 'ai', level: 'warn' });
+        return { ok: false, message: friendlyError(error), model };
+      }
+    },
+    async listModels() {
+      const { apiKey } = await resolveCredentials();
+      if (!apiKey) return [];
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (!response.ok) return [];
+        const data = await response.json();
+        return (data.models || []).map((m) => m.name?.replace('models/', '')).filter(Boolean);
+      } catch {
+        return [];
+      }
+    },
     async analyzeVideo({ video, title, description }) {
       const resolvedTitle = title || video?.title || 'Untitled video';
       const resolvedDescription = description || video?.description || '';

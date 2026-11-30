@@ -28,6 +28,7 @@ const PAGE_TITLES = {
   logs: { title: 'Session Logs', subtitle: 'Activity and errors' },
   settings: { title: 'Settings', subtitle: 'Application configuration' },
   diagnostics: { title: 'System Diagnostics', subtitle: 'Health and compatibility' },
+  network: { title: 'Network Diagnostics', subtitle: 'Connectivity and service status' },
 };
 
 export default function Topbar({ page, onNavigate, onOpenMobileNav, onAddSite }) {

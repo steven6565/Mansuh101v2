@@ -48,8 +48,10 @@ export function createVideoService({ store, bus }) {
       const url = normalizeUrl(input.url);
       if (!url) throw new Error('Invalid video URL');
       const parsed = new URL(url);
-      if (!parsed.hostname.includes('rumble.com')) {
-        throw new Error('URL must be a Rumble video URL');
+      const isRumble = parsed.hostname.includes('rumble.com');
+      const isLocalTest = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+      if (!isRumble && !isLocalTest) {
+        throw new Error('URL must be a Rumble video URL or local test media URL');
       }
       const metadata = await fetchMetadata(url);
       const doc = {
@@ -91,7 +93,9 @@ export function createVideoService({ store, bus }) {
       const normalized = normalizeUrl(url);
       if (!normalized) return { valid: false, reason: 'Invalid URL' };
       const parsed = new URL(normalized);
-      if (!parsed.hostname.includes('rumble.com')) return { valid: false, reason: 'Not a Rumble URL' };
+      const isRumble = parsed.hostname.includes('rumble.com');
+      const isLocalTest = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+      if (!isRumble && !isLocalTest) return { valid: false, reason: 'Not a Rumble or local test URL' };
       return { valid: true, url: normalized };
     },
   };

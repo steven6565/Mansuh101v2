@@ -1,6 +1,7 @@
 import express from 'express';
 import fs from 'node:fs';
-import { config } from '../config.js';
+import path from 'node:path';
+import { config, dirs } from '../config.js';
 import { asyncRoute, asString, asInt, ValidationError } from '../lib/http.js';
 import { checkProxy } from './proxy-checker.js';
 
@@ -21,6 +22,8 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
     res.json({ account });
   }));
   router.patch('/accounts/:id', asyncRoute(async (req, res) => {
+    const existing = await accounts.get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Account not found' });
     res.json({ account: await accounts.update(req.params.id, req.body ?? {}) });
   }));
   router.delete('/accounts/:id', asyncRoute(async (req, res) => {
@@ -150,8 +153,24 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
 
   // Gemini
   router.get('/ai/status', asyncRoute(async (req, res) => {
-    res.json({ configured: gemini.configured(), model: gemini.model() });
+    res.json({ configured: await gemini.configured(), model: await gemini.model() });
   }));
+  router.get('/ai/settings', asyncRoute(async (req, res) => {
+    res.json({ settings: await gemini.getConfig() });
+  }));
+  router.post('/ai/settings', asyncRoute(async (req, res) => {
+    res.json({ settings: await gemini.saveConfig(req.body ?? {}) });
+  }));
+  router.delete('/ai/settings', asyncRoute(async (req, res) => {
+    res.json({ settings: await gemini.removeConfig() });
+  }));
+  router.post('/ai/test', asyncRoute(async (req, res) => {
+    res.json(await gemini.testConnection(req.body ?? {}));
+  }));
+  router.get('/ai/models', asyncRoute(async (req, res) => {
+    res.json({ models: await gemini.listModels() });
+  }));
+
   router.post('/ai/analyze', asyncRoute(async (req, res) => {
     const video = req.body?.videoId ? await videos.get(req.body.videoId) : null;
     const draft = await gemini.analyzeVideo({
@@ -193,6 +212,48 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
       playing,
       maxSessions: config.maxSessions,
     });
+  }));
+
+  router.get('/test-media/:file', asyncRoute(async (req, res) => {
+    const file = String(req.params.file || '').replace(/[^a-zA-Z0-9._-]/g, '');
+    const filePath = path.join(dirs.data, 'test-media', file);
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Not found' });
+    res.sendFile(filePath);
+  }));
+
+  router.get('/network', asyncRoute(async (req, res) => {
+    const started = Date.now();
+    const checks = {};
+    // DNS
+    try {
+      const dns = await import('node:dns/promises');
+      await dns.lookup('google.com');
+      checks.dns = { ok: true };
+    } catch (error) {
+      checks.dns = { ok: false, error: error.message };
+    }
+    // Internet HTTPS
+    try {
+      const response = await fetch('https://www.google.com', { signal: AbortSignal.timeout(8000) });
+      checks.internet = { ok: response.ok, status: response.status };
+    } catch (error) {
+      checks.internet = { ok: false, error: error.message };
+    }
+    // Chromium
+    const { findChromium } = await import('../engine/browser.js');
+    checks.chromium = { ok: Boolean(findChromium()), path: findChromium() };
+    // Gemini
+    checks.gemini = { configured: await gemini.configured() };
+    if (checks.gemini.configured) {
+      const test = await gemini.testConnection();
+      checks.gemini.ok = test.ok;
+      checks.gemini.message = test.message;
+    }
+    // Proxies
+    const proxyList = await proxies.list();
+    checks.proxies = proxyList.map((p) => ({ id: p.id, host: p.host, port: p.port, status: p.status, latencyMs: p.latencyMs }));
+    checks.direct = { ok: checks.internet?.ok === true };
+    res.json({ checks, responseTimeMs: Date.now() - started, at: new Date().toISOString() });
   }));
 
   return router;

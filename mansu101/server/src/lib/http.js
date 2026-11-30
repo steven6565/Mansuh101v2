@@ -1,4 +1,4 @@
-import { securityConfig } from '../config.js';
+import { config, securityConfig } from '../config.js';
 
 /**
  * API hardening middleware.
@@ -36,20 +36,38 @@ export function createRateLimiter({ windowMs = 60_000, max = 300, key = 'default
   };
 }
 
+function trustedOrigins(req) {
+  const origins = new Set();
+  const forwardedHost = req.get('x-forwarded-host') || req.get('host');
+  const forwardedProto = (req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+  if (forwardedHost) origins.add(`${forwardedProto}://${forwardedHost}`);
+  if (config?.publicUrl) {
+    try { origins.add(new URL(config.publicUrl).origin); } catch { /* ignore */ }
+  }
+  const envOrigins = (process.env.TRUSTED_ORIGINS || process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  for (const value of envOrigins) {
+    try { origins.add(new URL(value).origin); } catch { origins.add(value); }
+  }
+  return origins;
+}
+
 /** Reject cross-site state changes when a browser sends an Origin header. */
 export function originGuard(req, res, next) {
   if (!securityConfig.trustOrigin) return next();
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
   if (!origin) return next(); // same-origin fetch or a non-browser client
-  let originHost;
+  let originUrl;
   try {
-    originHost = new URL(origin).host;
+    originUrl = new URL(origin);
   } catch {
     return res.status(403).json({ error: 'Invalid Origin header' });
   }
-  const requestHost = req.get('host');
-  if (originHost !== requestHost) {
+  const allowed = trustedOrigins(req);
+  if (!allowed.has(originUrl.origin)) {
     return res.status(403).json({ error: 'Cross-origin request blocked' });
   }
   return next();

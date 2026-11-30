@@ -1,32 +1,71 @@
 import { useEffect, useState } from 'react';
-import { api, post } from '../lib/api.js';
+import { api, post, del } from '../lib/api.js';
 import { Card, SectionHeader, EmptyState, Modal, Field, LoadingBlock } from '../components/ui.jsx';
-import { Sparkles, CheckCircle } from '../components/Icons.jsx';
+import { Sparkles, CheckCircle, Eye } from '../components/Icons.jsx';
 
 export default function AI() {
   const [videos, setVideos] = useState([]);
   const [drafts, setDrafts] = useState([]);
+  const [settings, setSettings] = useState(null);
+  const [models, setModels] = useState([]);
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState(null);
   const [selectedVideo, setSelectedVideo] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [approveOpen, setApproveOpen] = useState(false);
   const [activeDraft, setActiveDraft] = useState(null);
   const [comment, setComment] = useState('');
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     setLoading(true);
     try {
-      const [v, d] = await Promise.all([api('/rumble/videos'), api('/rumble/ai/drafts')]);
+      const [v, d, s, m] = await Promise.all([
+        api('/rumble/videos'),
+        api('/rumble/ai/drafts'),
+        api('/rumble/ai/settings'),
+        api('/rumble/ai/models'),
+      ]);
       setVideos(v.videos || []);
       setDrafts(d.drafts || []);
+      setSettings(s.settings || null);
+      setModels(m.models || []);
+      setModel((s.settings && s.settings.model) || '');
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => { load(); }, []);
+
+  async function saveKey() {
+    await post('/rumble/ai/settings', { apiKey, model: model || undefined });
+    setApiKey('');
+    await load();
+  }
+
+  async function removeKey() {
+    await del('/rumble/ai/settings');
+    await load();
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    try {
+      const result = await post('/rumble/ai/test', { apiKey: apiKey || undefined, model: model || undefined });
+      setTestResult(result);
+      await load();
+    } catch (e) {
+      setTestResult({ ok: false, message: e.message });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   async function analyze() {
     setAnalyzing(true);
@@ -55,7 +94,52 @@ export default function AI() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title="Gemini AI Assistant" description="Analyze videos and draft comments for human review." />
+      <SectionHeader title="Gemini AI Assistant" description="Configure Gemini securely and draft comments for human review." />
+
+      <Card title="Gemini configuration">
+        <div className="space-y-3">
+          <div className="text-[12px] text-muted">
+            Status: {settings?.configured ? 'Connected' : 'Not configured'} · Model: {settings?.model || 'default'}
+          </div>
+          {settings?.maskedKey && <div className="text-[12px]">Saved key: {settings.maskedKey}</div>}
+          {settings?.lastConnectedAt && <div className="text-[12px] text-muted">Last successful connection: {settings.lastConnectedAt}</div>}
+          {settings?.lastError && <div className="text-[12px] text-negative">{settings.lastError}</div>}
+
+          <Field label="API key">
+            <div className="flex gap-2">
+              <input
+                type={showKey ? 'text' : 'password'}
+                className="input flex-1"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={settings?.maskedKey ? 'Enter a new key to replace' : 'Enter Gemini API key'}
+              />
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setShowKey(!showKey)}>
+                {showKey ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </Field>
+
+          <Field label="Model">
+            <select className="input" value={model} onChange={(e) => setModel(e.target.value)}>
+              <option value="">Default</option>
+              {models.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </Field>
+
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-primary btn-sm" onClick={saveKey}>Save API key</button>
+            <button className="btn-secondary btn-sm" onClick={testConnection} disabled={testing}>{testing ? 'Testing…' : 'Test connection'}</button>
+            <button className="btn-secondary btn-sm" onClick={removeKey}>Remove API key</button>
+          </div>
+          {testResult && (
+            <div className={`text-[12px] ${testResult.ok ? 'text-positive' : 'text-negative'}`}>
+              {testResult.message}
+            </div>
+          )}
+        </div>
+      </Card>
+
       <Card title="Analyze video">
         <div className="space-y-3">
           <Field label="Video">

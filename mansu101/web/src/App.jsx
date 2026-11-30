@@ -18,6 +18,7 @@ import AI from './pages/AI.jsx';
 import Logs from './pages/Logs.jsx';
 import SettingsPage from './pages/Settings.jsx';
 import Diagnostics from './pages/Diagnostics.jsx';
+import Network from './pages/Network.jsx';
 
 const PAGES = {
   dashboard: Dashboard,
@@ -30,6 +31,7 @@ const PAGES = {
   logs: Logs,
   settings: SettingsPage,
   diagnostics: Diagnostics,
+  network: Network,
 };
 
 function Splash() {

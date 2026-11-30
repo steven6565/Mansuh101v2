@@ -51,6 +51,7 @@ export const NAV_GROUPS = [
       { id: 'logs', label: 'Session Logs', icon: Activity },
       { id: 'settings', label: 'Settings', icon: Settings },
       { id: 'diagnostics', label: 'Diagnostics', icon: Server },
+      { id: 'network', label: 'Network', icon: Globe },
     ],
   },
 ];

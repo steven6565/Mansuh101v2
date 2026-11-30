@@ -128,7 +128,7 @@ export function createSessionManager({ store, bus, accounts, proxies, videos }) 
   }
 
   async function pollState(session) {
-    if (!session.page) return;
+    if (!session.page || session.status === 'failed' || session.status === 'stopped') return;
     try {
       const state = await session.page.evaluate(() => {
         const video = document.querySelector('video');
@@ -263,6 +263,7 @@ export function createSessionManager({ store, bus, accounts, proxies, videos }) 
     } catch (error) {
       session.status = 'failed';
       session.lastError = error.message;
+      session.playback = { ...(session.playback || {}), buffering: false, paused: true };
       bus.log(`SESSION START FAILED — ${error.message}`, { type: 'session', level: 'error', sessionId: session.id });
       await cleanup(session).catch(() => {});
       throw error;
