@@ -5,7 +5,7 @@ if [ -z "${VISITOR_REEXEC:-}" ]; then
   VISITOR_REEXEC=1; export VISITOR_REEXEC
   exec bash "$0" "$@"
 fi
-# install-termux.sh — one-time setup for Visitor inside Termux (Android, no root).
+# install-termux.sh — one-time setup for Mansuh101V2 inside Termux (Android, no root).
 #
 # Installs only what Termux can actually provide from its own repository:
 #   nodejs-lts  (Node >= 22.5, ships node:sqlite — no native build step)
@@ -31,7 +31,7 @@ for arg in "$@"; do
     --check)    CHECK_ONLY=1 ;;
     -h|--help)
       cat <<'HELP'
-install-termux.sh — prepare Visitor for Android/Termux (no root)
+install-termux.sh — prepare Mansuh101V2 for Android/Termux (no root)
 
   ./install-termux.sh              install dependencies, build the dashboard
   ./install-termux.sh --no-build   install dependencies only
@@ -47,7 +47,7 @@ HELP
 done
 
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
-printf '  Visitor · Android Termux setup\n'
+printf '  Mansuh101V2 · Android Termux setup\n'
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
 
 if ! detect_termux; then

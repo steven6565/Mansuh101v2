@@ -3,26 +3,27 @@ import { api } from '../lib/api.js';
 import { Card, SectionHeader, LoadingBlock } from '../components/ui.jsx';
 
 export default function Diagnostics() {
-  const [health, setHealth] = useState(null);
-  const [overview, setOverview] = useState(null);
+  const [diagnostics, setDiagnostics] = useState(null);
+  const [network, setNetwork] = useState(null);
 
-  useEffect(() => {
-    Promise.all([api('/health'), api('/rumble/overview')]).then(([h, o]) => {
-      setHealth(h);
-      setOverview(o);
-    });
-  }, []);
+  async function load() {
+    const [d, n] = await Promise.all([api('/diagnostics'), api('/rumble/network')]);
+    setDiagnostics(d);
+    setNetwork(n);
+  }
 
-  if (!health) return <LoadingBlock rows={4} height="h-16" />;
+  useEffect(() => { load(); }, []);
+
+  if (!diagnostics) return <LoadingBlock rows={4} height="h-16" />;
 
   return (
     <div className="space-y-4">
-      <SectionHeader title="System Diagnostics" description="Health and resource information." />
-      <Card title="Health">
-        <pre className="overflow-auto text-[11px]">{JSON.stringify(health, null, 2)}</pre>
+      <SectionHeader title="System Diagnostics" description="Platform, browser and network status." actions={<button className="btn-secondary btn-sm" onClick={load}>Refresh</button>} />
+      <Card title="Platform and browser">
+        <pre className="overflow-auto text-[11px]">{JSON.stringify(diagnostics, null, 2)}</pre>
       </Card>
-      <Card title="Overview">
-        <pre className="overflow-auto text-[11px]">{JSON.stringify(overview, null, 2)}</pre>
+      <Card title="Network">
+        <pre className="overflow-auto text-[11px]">{JSON.stringify(network, null, 2)}</pre>
       </Card>
     </div>
   );

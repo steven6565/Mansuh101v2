@@ -1,12 +1,20 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { config, dirs } from '../config.js';
-import { asyncRoute, asString, asInt, ValidationError } from '../lib/http.js';
+import { config, dirs, securityConfig } from '../config.js';
+import { asyncRoute, asString, asInt, ValidationError, originGuard, createRateLimiter } from '../lib/http.js';
 import { checkProxy } from './proxy-checker.js';
+import { findChromium, setBrowserPath } from '../engine/browser.js';
 
 export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, bus, store }) {
   const router = express.Router();
+  const readLimit = createRateLimiter({ max: securityConfig.rateLimitPerMinute, key: 'rumble-read' });
+  const writeLimit = createRateLimiter({ max: Math.max(20, Math.round(securityConfig.rateLimitPerMinute / 5)), key: 'rumble-write' });
+
+  // Every Rumble route gets the same CSRF/origin and rate-limit protections
+  // as the main API, even though it is mounted on its own prefix.
+  router.use(originGuard);
+  router.use((req, res, next) => (['GET', 'HEAD'].includes(req.method) ? readLimit(req, res, next) : writeLimit(req, res, next)));
 
   // Accounts
   router.get('/accounts', asyncRoute(async (req, res) => {
@@ -194,6 +202,19 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   }));
 
   // Overview
+  router.get('/settings', asyncRoute(async (req, res) => {
+    const settings = await store.getEntity('rumbleAppSettings', 'default') || {};
+    res.json({ settings: { ...settings, effectiveBrowserPath: findChromium() } });
+  }));
+  router.post('/settings', asyncRoute(async (req, res) => {
+    const current = await store.getEntity('rumbleAppSettings', 'default') || { id: 'default', createdAt: new Date().toISOString() };
+    if (req.body?.browserPath !== undefined) current.browserPath = String(req.body.browserPath || '').trim() || null;
+    current.updatedAt = new Date().toISOString();
+    await store.putEntity('rumbleAppSettings', current);
+    setBrowserPath(current.browserPath || null);
+    res.json({ settings: { ...current, effectiveBrowserPath: findChromium() } });
+  }));
+
   router.get('/overview', asyncRoute(async (req, res) => {
     const accountsList = await accounts.list();
     const proxiesList = await proxies.list();

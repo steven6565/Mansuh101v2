@@ -4,6 +4,12 @@ import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import { config } from '../config.js';
 
+let browserPathOverride = null;
+
+export function setBrowserPath(value) {
+  browserPathOverride = value ? String(value) : null;
+}
+
 const CANDIDATES = [
   // Prefer real .deb installs; snap wrappers often fail under a different user.
   '/usr/bin/google-chrome-stable',
@@ -42,6 +48,10 @@ function expandWindowsEnv(value) {
 }
 
 export function findChromium() {
+  if (browserPathOverride) {
+    const explicit = process.platform === 'win32' ? expandWindowsEnv(browserPathOverride) : browserPathOverride;
+    return fs.existsSync(explicit) ? explicit : null;
+  }
   if (config.chromiumPath) {
     const explicit = process.platform === 'win32' ? expandWindowsEnv(config.chromiumPath) : config.chromiumPath;
     return fs.existsSync(explicit) ? explicit : null;

@@ -1,8 +1,8 @@
 {
-  "name": "visitor-seo",
+  "name": "mansuh101v2",
   "version": "2.0.0",
   "private": true,
-  "description": "Visitor — organic SEO and website growth management for sites you own (Search Console, GA4, technical audits, keywords, content, campaigns, reports)",
+  "description": "Mansuh101V2 — localhost-first Rumble multi-account management dashboard with isolated browser sessions, proxy validation, playback monitoring and Gemini-assisted drafting.",
   "type": "module",
   "engines": {
     "node": ">=22.5"

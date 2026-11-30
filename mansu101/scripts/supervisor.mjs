@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * supervisor.mjs — keep the Visitor server alive on environments without a
+ * supervisor.mjs — keep the Mansuh101V2 server alive on environments without a
  * process manager (Android/Termux, plain desktops).
  *
  * Responsibilities:

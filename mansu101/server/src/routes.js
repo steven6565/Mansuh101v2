@@ -135,6 +135,7 @@ export function createApi({
       limits: {
         maxAuditPages: crawlerConfig.maxPages,
         maxConcurrency: config.maxConcurrency,
+        maxSessions: config.maxSessions,
         rateLimitPerMinute: securityConfig.rateLimitPerMinute,
         expensivePerMinute: securityConfig.expensiveLimitPerMinute,
       },

@@ -39,7 +39,7 @@ function Splash() {
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface">
       <Logomark size={44} className="animate-pulse" />
       <div className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-faint">Visitor</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-faint">Mansuh101V2</p>
         <p className="mt-1 text-[11px] text-muted">Loading your workspace…</p>
       </div>
     </div>
@@ -58,7 +58,6 @@ function Shell() {
   const { boot, bootError, loadingBoot, refreshBoot, toasts, dismissToast } = useApp();
   const [page, setPage] = useState(() => (window.location.hash ? window.location.hash.slice(1) : 'dashboard'));
   const [mobileNav, setMobileNav] = useState(false);
-  const [siteModal, setSiteModal] = useState(false);
 
   const navigate = useCallback((next) => {
     setPage(next);
@@ -104,7 +103,6 @@ function Shell() {
           page={page}
           onNavigate={navigate}
           onOpenMobileNav={() => setMobileNav(true)}
-          onAddSite={() => setSiteModal(true)}
         />
         <main className="mx-auto w-full max-w-[1500px] flex-1 px-3 py-4 sm:px-4 lg:px-6 lg:py-5">
           {bootError && !boot ? (
@@ -113,7 +111,7 @@ function Shell() {
             <SkeletonPage />
           ) : (
             <div key={page} className="animate-fade-in">
-              <Page onNavigate={navigate} onAddSite={() => setSiteModal(true)} />
+              <Page onNavigate={navigate} />
             </div>
           )}
         </main>

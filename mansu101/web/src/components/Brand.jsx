@@ -17,10 +17,10 @@ export function Brand({ compact = false }) {
     <span className="flex items-center gap-2.5">
       <Logomark size={compact ? 26 : 30} />
       <span className="leading-tight">
-        <span className="block text-[14px] font-semibold tracking-tight text-ink">Visitor</span>
+        <span className="block text-[14px] font-semibold tracking-tight text-ink">Mansuh101V2</span>
         {!compact && (
           <span className="block text-[9.5px] font-medium uppercase tracking-[0.16em] text-faint">
-            Organic growth
+            Rumble control
           </span>
         )}
       </span>

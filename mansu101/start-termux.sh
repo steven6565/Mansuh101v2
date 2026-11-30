@@ -5,7 +5,7 @@ if [ -z "${VISITOR_REEXEC:-}" ]; then
   VISITOR_REEXEC=1; export VISITOR_REEXEC
   exec bash "$0" "$@"
 fi
-# start-termux.sh — run Visitor natively on Android inside Termux (no root).
+# start-termux.sh — run Mansuh101V2 natively on Android inside Termux (no root).
 #
 # Termux has no systemd, no PM2 and no root, so this script:
 #   • starts the server under scripts/supervisor.mjs (auto-restart with backoff)
@@ -33,7 +33,7 @@ for arg in "$@"; do
     --status)          ACTION="status" ;;
     -h|--help)
       cat <<'HELP'
-start-termux.sh — Visitor on Android via Termux (no root required)
+start-termux.sh — Mansuh101V2 on Android via Termux (no root required)
 
   ./start-termux.sh                start in the background and wait for health
   ./start-termux.sh --foreground   run in the foreground (Ctrl-C stops it)
@@ -69,7 +69,7 @@ case "${ACTION}" in
 esac
 
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
-printf '  Visitor · Android Termux mode\n'
+printf '  Mansuh101V2 · Android Termux mode\n'
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
 
 if ! detect_termux; then
@@ -94,7 +94,7 @@ build_web
 
 if port_in_use "${PORT}"; then
   if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
-    info "Visitor already responds on http://127.0.0.1:${PORT} — restarting"
+    info "Mansuh101V2 already responds on http://127.0.0.1:${PORT} — restarting"
     "${CTL[@]}" stop >/dev/null 2>&1 || true
     sleep 1
   else

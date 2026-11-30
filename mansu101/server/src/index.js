@@ -10,7 +10,7 @@ import { bus } from './bus.js';
 import { createStore } from './store/index.js';
 import { AuthService } from './auth.js';
 import { HealthMonitor } from './health.js';
-import { BrowserManager, findChromium } from './engine/browser.js';
+import { BrowserManager, findChromium, setBrowserPath } from './engine/browser.js';
 import { createApi } from './routes.js';
 import { createAccountService } from './rumble/account-service.js';
 import { createProxyService } from './rumble/proxy-service.js';
@@ -144,6 +144,8 @@ async function main() {
   };
 
   const { store, engine: storeEngine } = await createStore(log);
+  const savedAppSettings = await Promise.resolve(store.getEntity?.('rumbleAppSettings', 'default')).catch(() => null);
+  if (savedAppSettings?.browserPath) setBrowserPath(savedAppSettings.browserPath);
 
   bus.on('log', (event) => {
     consoleLog(event);
@@ -151,7 +153,7 @@ async function main() {
   });
 
   bus.log(
-    `VISITOR SEO PLATFORM STARTING — ${config.env} · ${config.mode} mode (${storeEngine} store, ${process.platform}/${process.arch})`,
+    `MANSUH101V2 STARTING — ${config.env} · ${config.mode} mode (${storeEngine} store, ${process.platform}/${process.arch})`,
     { type: 'system', level: 'success' },
   );
 
@@ -244,7 +246,7 @@ async function main() {
   } else {
     app.get('/', (req, res) => {
       res.status(200).send(
-        'Visitor API is running. Frontend build not found — run "pnpm build" or use "pnpm dev" for the Vite dev server.',
+        'Mansuh101V2 API is running. Frontend build not found — run "pnpm build" or use "pnpm dev" for the Vite dev server.',
       );
     });
   }

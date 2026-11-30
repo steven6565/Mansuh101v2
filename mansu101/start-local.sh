@@ -5,7 +5,7 @@ if [ -z "${VISITOR_REEXEC:-}" ]; then
   VISITOR_REEXEC=1; export VISITOR_REEXEC
   exec bash "$0" "$@"
 fi
-# start-local.sh — run Visitor on a desktop/laptop (Linux, macOS, Windows Git Bash).
+# start-local.sh — run Mansuh101V2 on a desktop/laptop (Linux, macOS, Windows Git Bash).
 #
 # Binds 127.0.0.1 by default so nothing is exposed on your network.
 # Use HOST=0.0.0.0 to open it up deliberately.
@@ -34,7 +34,7 @@ for arg in "$@"; do
     --status)          ACTION="status" ;;
     -h|--help)
       cat <<'HELP'
-start-local.sh — Visitor on a desktop or laptop
+start-local.sh — Mansuh101V2 on a desktop or laptop
 
   ./start-local.sh                start in the background and wait for health
   ./start-local.sh --foreground   run in the foreground (Ctrl-C stops it)
@@ -66,7 +66,7 @@ case "${ACTION}" in
 esac
 
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
-printf '  Visitor · %s mode\n' "${MODE}"
+printf '  Mansuh101V2 · %s mode\n' "${MODE}"
 printf '%s\n' "${C_DIM}──────────────────────────────────────────────${C_RESET}"
 
 require_node
@@ -83,7 +83,7 @@ build_web
 
 if port_in_use "${PORT}"; then
   if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
-    info "Visitor already responds on http://127.0.0.1:${PORT} — restarting"
+    info "Mansuh101V2 already responds on http://127.0.0.1:${PORT} — restarting"
     "${CTL[@]}" stop >/dev/null 2>&1 || true
     sleep 1
   else

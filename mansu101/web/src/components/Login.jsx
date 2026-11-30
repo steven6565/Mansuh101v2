@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { post } from '../lib/api.js';
 import { Brand, Logomark } from './Brand.jsx';
-import { Lock, Shield, Chart, Search, Alert } from './Icons.jsx';
+import { Lock, Shield, Users, Eye, Alert } from './Icons.jsx';
 
 export default function Login({ onSuccess }) {
   const [password, setPassword] = useState('');
@@ -29,19 +29,19 @@ export default function Login({ onSuccess }) {
         <div className="hidden max-w-sm flex-1 lg:block">
           <Brand />
           <h1 className="mt-8 text-[28px] font-semibold leading-tight tracking-tight text-ink">
-            Organic growth,
+            Rumble operations,
             <br />
-            measured honestly.
+            kept local.
           </h1>
           <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-            Search Console and Analytics data, technical audits, keyword tracking and content briefs
-            for sites you own — in one dashboard. No simulated traffic, no invented numbers.
+            Isolated browser profiles, proxy validation, playback monitoring and Gemini-assisted
+            drafting for accounts you own — in one local dashboard. No fake views or engagement.
           </p>
           <ul className="mt-8 space-y-3.5">
             {[
-              { icon: Chart, text: 'Real clicks, impressions, CTR and position from Google' },
-              { icon: Search, text: 'Crawled technical audits with actionable fixes' },
-              { icon: Shield, text: 'Authorized scanning only, tokens encrypted at rest' },
+              { icon: Users, text: 'Up to 15 isolated Rumble accounts with encrypted credentials' },
+              { icon: Eye, text: 'Real playback state and screenshot previews from each session' },
+              { icon: Shield, text: 'Localhost-first, CSRF-protected and rate limited' },
             ].map((item) => (
               <li key={item.text} className="flex items-start gap-2.5 text-[12.5px] text-muted">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
@@ -56,7 +56,7 @@ export default function Login({ onSuccess }) {
         <div className="w-full max-w-[350px]">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
             <Logomark size={30} />
-            <span className="text-[15px] font-semibold text-ink">Visitor</span>
+            <span className="text-[15px] font-semibold text-ink">Mansuh101V2</span>
           </div>
           <div className="card p-6">
             <div className="mb-5 flex items-center gap-2 text-brand-600 dark:text-brand-400">

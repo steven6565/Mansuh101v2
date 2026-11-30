@@ -58,7 +58,7 @@ require_node() {
     exit 1
   fi
   if ! node_ok; then
-    err "Node $(node -v) is too old — Visitor needs >= 22.5 (node:sqlite)."
+    err "Node $(node -v) is too old — Mansuh101V2 needs >= 22.5 (node:sqlite)."
     dim "Termux: pkg install nodejs-lts   (or: pkg upgrade nodejs)"
     exit 1
   fi

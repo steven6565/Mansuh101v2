@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * visitorctl — start / stop / restart / status / logs for Visitor.
+ * visitorctl — start / stop / restart / status / logs for Mansuh101V2.
  *
  * One implementation for every deployment mode. It only manages a local
  * process; it never touches PM2, systemd or Nginx, so VPS deployments keep
@@ -237,11 +237,11 @@ async function start() {
     if (existingPort !== settings.port || existingHost !== settings.host) {
       // One instance per checkout: the pid file is the source of truth, so a
       // second port would silently shadow the first.
-      say('err', `Visitor is already running on ${existingUrl} (pid ${existing.pid}, ${existing.mode ?? 'unknown'} mode).`);
+      say('err', `Mansuh101V2 is already running on ${existingUrl} (pid ${existing.pid}, ${existing.mode ?? 'unknown'} mode).`);
       say('dim', '  Stop it first to switch ports: node scripts/visitorctl.mjs stop');
       return 1;
     }
-    say('warn', `Visitor is already running (pid ${existing.pid}, ${existing.mode ?? 'unknown'} mode).`);
+    say('warn', `Mansuh101V2 is already running (pid ${existing.pid}, ${existing.mode ?? 'unknown'} mode).`);
     if (health.ok) say('dim', `  ${existingUrl} · uptime ${health.body?.uptimeSeconds ?? '?'}s`);
     say('dim', '  Use "node scripts/visitorctl.mjs restart" to reload, or "stop" first.');
     return 0;
@@ -267,7 +267,7 @@ async function start() {
   ensureDirs();
 
   if (foreground) {
-    say('info', `Starting Visitor in ${settings.mode} mode on ${settings.url} (foreground)`);
+    say('info', `Starting Mansuh101V2 in ${settings.mode} mode on ${settings.url} (foreground)`);
     const child = spawn(process.execPath, [SERVER_ENTRY], { cwd: ROOT, env: childEnv, stdio: 'inherit' });
     const forward = (signal) => child.kill(signal);
     process.on('SIGINT', () => forward('SIGINT'));
@@ -306,7 +306,7 @@ async function start() {
     startedAt: stamp,
   });
 
-  say('info', `Starting Visitor in ${settings.mode} mode${supervised ? ' (supervised)' : ''} …`);
+  say('info', `Starting Mansuh101V2 in ${settings.mode} mode${supervised ? ' (supervised)' : ''} …`);
 
   const health = await waitForHealth(settings.url, 20_000);
   if (!health.ok) {
@@ -331,8 +331,8 @@ async function start() {
     return 1;
   }
 
-  say('ok', `Visitor is running — ${settings.url}`);
-  say('dim', `  pid ${child.pid} · ${health.body?.app ?? 'Visitor'} ${health.body?.version ?? ''} · log: data/logs/visitor.log`);
+  say('ok', `Mansuh101V2 is running — ${settings.url}`);
+  say('dim', `  pid ${child.pid} · ${health.body?.app ?? 'Mansuh101V2'} ${health.body?.version ?? ''} · log: data/logs/visitor.log`);
   if (settings.host === '127.0.0.1') {
     say('dim', '  Bound to loopback only. Set HOST=0.0.0.0 to expose it on your network.');
   }
@@ -347,9 +347,9 @@ async function stop() {
     const settings = resolveSettings();
     const health = await probeHealth(settings.url);
     if (health.ok) {
-      fail(`Visitor responds on ${settings.url} but has no pid file (started outside visitorctl, e.g. PM2).\n  Use "pm2 stop visitor" for VPS deployments.`);
+      fail(`Mansuh101V2 responds on ${settings.url} but has no pid file (started outside visitorctl, e.g. PM2).\n  Use "pm2 stop visitor" for VPS deployments.`);
     }
-    say('dim', 'Visitor is not running.');
+    say('dim', 'Mansuh101V2 is not running.');
     return 0;
   }
 
@@ -359,7 +359,7 @@ async function stop() {
     return 0;
   }
 
-  say('info', `Stopping Visitor (pid ${info.pid}) …`);
+  say('info', `Stopping Mansuh101V2 (pid ${info.pid}) …`);
   const signalGroup = (signal) => {
     // Supervised runs create a process group; signal the whole group so the
     // server child and the supervisor both shut down.
@@ -387,7 +387,7 @@ async function stop() {
 
   removePidFile();
   if (!dead) fail('Could not stop the process. Check for a stuck child with "ps -ef | grep index.js".');
-  say('ok', 'Visitor stopped.');
+  say('ok', 'Mansuh101V2 stopped.');
   return 0;
 }
 
@@ -405,11 +405,11 @@ async function status() {
   if (!info) {
     const health = await probeHealth(settings.url);
     if (health.ok) {
-      say('warn', `Visitor is responding on ${settings.url} but was not started by visitorctl.`);
+      say('warn', `Mansuh101V2 is responding on ${settings.url} but was not started by visitorctl.`);
       say('dim', '  This is normal on a VPS — check with "pm2 status".');
       return 0;
     }
-    say('warn', 'Visitor is not running.');
+    say('warn', 'Mansuh101V2 is not running.');
     say('dim', `  Start it: node scripts/visitorctl.mjs start --mode=${settings.mode}`);
     return 3;
   }
@@ -419,12 +419,12 @@ async function status() {
   const health = alive ? await probeHealth(url) : { ok: false };
 
   if (!alive) {
-    say('err', `Visitor is not running (stale pid ${info.pid}).`);
+    say('err', `Mansuh101V2 is not running (stale pid ${info.pid}).`);
     say('dim', '  Clean up with: node scripts/visitorctl.mjs stop');
     return 3;
   }
 
-  say('ok', `Visitor is running — ${url}`);
+  say('ok', `Mansuh101V2 is running — ${url}`);
   console.log(`  pid        ${info.pid}${info.supervised ? ' (supervised)' : ''}`);
   console.log(`  mode       ${info.mode}`);
   console.log(`  bind       ${info.host}:${info.port}`);
@@ -479,7 +479,7 @@ async function logs() {
 const commands = {
   start, stop, restart, status, logs,
   'help': async () => {
-    console.log(`Visitor control — ${ROOT}
+    console.log(`Mansuh101V2 control — ${ROOT}
 
 Commands:
   start    [--mode=local|termux|vps] [--supervise] [--foreground] [--no-supervise]
