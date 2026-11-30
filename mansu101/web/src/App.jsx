@@ -4,36 +4,31 @@ import { AppProvider, useApp } from './store.jsx';
 import Login from './components/Login.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
-import SiteModal from './components/SiteModal.jsx';
 import { Logomark } from './components/Brand.jsx';
 import { Toasts, ErrorState } from './components/ui.jsx';
 
 import Dashboard from './pages/Dashboard.jsx';
-import SearchConsole from './pages/SearchConsole.jsx';
+import Accounts from './pages/Accounts.jsx';
+import Proxies from './pages/Proxies.jsx';
+import LiveScreens from './pages/LiveScreens.jsx';
+import Videos from './pages/Videos.jsx';
 import Analytics from './pages/Analytics.jsx';
-import Keywords from './pages/Keywords.jsx';
-import Audit from './pages/Audit.jsx';
-import Content from './pages/Content.jsx';
-import Campaigns from './pages/Campaigns.jsx';
-import Reports from './pages/Reports.jsx';
-import Automation from './pages/Automation.jsx';
-import Integrations from './pages/Integrations.jsx';
+import AI from './pages/AI.jsx';
+import Logs from './pages/Logs.jsx';
 import SettingsPage from './pages/Settings.jsx';
-import ActivityPage from './pages/Activity.jsx';
+import Diagnostics from './pages/Diagnostics.jsx';
 
 const PAGES = {
   dashboard: Dashboard,
-  'search-console': SearchConsole,
+  accounts: Accounts,
+  proxies: Proxies,
+  live: LiveScreens,
+  videos: Videos,
   analytics: Analytics,
-  keywords: Keywords,
-  audit: Audit,
-  content: Content,
-  campaigns: Campaigns,
-  reports: Reports,
-  automation: Automation,
-  integrations: Integrations,
+  ai: AI,
+  logs: Logs,
   settings: SettingsPage,
-  activity: ActivityPage,
+  diagnostics: Diagnostics,
 };
 
 function Splash() {
@@ -79,7 +74,7 @@ function Shell() {
   }, []);
 
   useEffect(() => {
-    document.title = boot?.app?.name ? `${boot.app.name} · Organic growth` : 'Visitor';
+    document.title = boot?.app?.name ? `${boot.app.name} · Rumble management` : 'Mansuh101V2';
   }, [boot]);
 
   const Page = PAGES[page] ?? Dashboard;
@@ -123,21 +118,16 @@ function Shell() {
         <footer className="mt-auto border-t border-line px-4 py-3">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2 text-[10px] text-faint">
             <span>
-              {boot?.app?.name ?? 'Visitor'} {boot?.app?.version ?? ''} · Organic SEO & website growth
+              {boot?.app?.name ?? 'Mansuh101V2'} {boot?.app?.version ?? ''} · Rumble multi-account management
             </span>
             <span className="flex items-center gap-2">
-              <span className="font-mono">Search Console · GA4 · technical audits</span>
+              <span className="font-mono">Accounts · Proxies · Playback</span>
               <span className="h-1 w-1 rounded-full bg-positive" />
             </span>
           </div>
         </footer>
       </div>
 
-      <SiteModal
-        open={siteModal}
-        onClose={() => setSiteModal(false)}
-        onCreated={(site) => { navigate('dashboard'); }}
-      />
       <Toasts toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

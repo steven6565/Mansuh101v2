@@ -10,6 +10,7 @@ const CANDIDATES = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
+  '/data/user/0/ai.antigem/files/usr/bin/chromium-browser',
   '/opt/google/chrome/chrome',
   '/usr/bin/microsoft-edge',
   '/snap/bin/chromium',

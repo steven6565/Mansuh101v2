@@ -25,28 +25,27 @@ export const NAV_GROUPS = [
     items: [{ id: 'dashboard', label: 'Dashboard', icon: Dashboard }],
   },
   {
-    label: 'Search performance',
+    label: 'Accounts',
     items: [
-      { id: 'search-console', label: 'Search Console', icon: Search },
-      { id: 'analytics', label: 'Analytics', icon: Chart },
-      { id: 'keywords', label: 'Keywords', icon: Sparkles },
+      { id: 'accounts', label: 'Account Manager', icon: Users },
+      { id: 'proxies', label: 'Proxy Manager', icon: Globe },
     ],
   },
   {
-    label: 'Growth',
+    label: 'Playback',
     items: [
-      { id: 'audit', label: 'Site audit', icon: ClipboardCheck },
-      { id: 'content', label: 'Content', icon: FileText },
-      { id: 'campaigns', label: 'Campaigns', icon: Megaphone },
+      { id: 'live', label: 'Live Screens', icon: Eye },
+      { id: 'videos', label: 'Video Library', icon: Play },
+      { id: 'analytics', label: 'Playback Analytics', icon: Chart },
     ],
   },
   {
-    label: 'Operations',
+    label: 'Tools',
     items: [
-      { id: 'reports', label: 'Reports', icon: FileText },
-      { id: 'automation', label: 'Automation', icon: Clock },
-      { id: 'integrations', label: 'Integrations', icon: Plug },
+      { id: 'ai', label: 'Gemini AI', icon: Sparkles },
+      { id: 'logs', label: 'Session Logs', icon: Activity },
       { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'diagnostics', label: 'Diagnostics', icon: Server },
     ],
   },
 ];
@@ -105,13 +104,13 @@ export default function Sidebar({ active, onNavigate, onClose, mobile = false })
       <div className="border-t border-line px-3 py-3">
         <button
           type="button"
-          onClick={() => onNavigate('activity')}
+          onClick={() => onNavigate('logs')}
           className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
             active === 'activity' ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'
           }`}
         >
           <Activity size={13} />
-          <span className="flex-1 text-left">Activity log</span>
+          <span className="flex-1 text-left">Session logs</span>
           <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-positive' : 'bg-negative'}`} />
         </button>
         <div className="mt-2 flex items-center justify-between px-2 text-[10px] text-faint">

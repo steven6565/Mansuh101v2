@@ -18,18 +18,16 @@ import {
 } from './Icons.jsx';
 
 const PAGE_TITLES = {
-  dashboard: { title: 'Dashboard', subtitle: 'Organic search and site traffic at a glance' },
-  'search-console': { title: 'Search Console', subtitle: 'Queries, pages, countries and devices from Google' },
-  analytics: { title: 'Analytics', subtitle: 'Google Analytics 4 sessions and acquisition' },
-  keywords: { title: 'Keywords', subtitle: 'Tracked keywords, intent and measured performance' },
-  audit: { title: 'Site audit', subtitle: 'Technical crawl of the pages you own' },
-  content: { title: 'Content', subtitle: 'Briefs, gaps and internal link suggestions' },
-  campaigns: { title: 'Campaigns', subtitle: 'UTM tracking and real GA4 attribution' },
-  reports: { title: 'Reports', subtitle: 'Shareable snapshots of measured performance' },
-  automation: { title: 'Automation', subtitle: 'Scheduled syncs, audits and reports' },
-  integrations: { title: 'Integrations', subtitle: 'Search Console, Analytics and email delivery' },
-  settings: { title: 'Settings', subtitle: 'Crawl limits, retention and security' },
-  activity: { title: 'Activity', subtitle: 'Everything the platform has done, newest first' },
+  dashboard: { title: 'Dashboard', subtitle: 'Multi-account Rumble playback overview' },
+  accounts: { title: 'Account Manager', subtitle: 'Configure isolated Rumble accounts' },
+  proxies: { title: 'Proxy Manager', subtitle: 'Validate and assign proxies' },
+  live: { title: 'Live Screens', subtitle: 'Monitor browser sessions' },
+  videos: { title: 'Video Library', subtitle: 'Manage Rumble video targets' },
+  analytics: { title: 'Playback Analytics', subtitle: 'Local playback test measurements' },
+  ai: { title: 'Gemini AI', subtitle: 'Draft and review comments' },
+  logs: { title: 'Session Logs', subtitle: 'Activity and errors' },
+  settings: { title: 'Settings', subtitle: 'Application configuration' },
+  diagnostics: { title: 'System Diagnostics', subtitle: 'Health and compatibility' },
 };
 
 export default function Topbar({ page, onNavigate, onOpenMobileNav, onAddSite }) {
