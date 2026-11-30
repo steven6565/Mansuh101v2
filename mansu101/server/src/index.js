@@ -226,6 +226,15 @@ async function main() {
     store, sites, google, keywords, campaigns: campaignService, content, audits, reports,
     scheduler, health, auth, bus,
   });
+  // Local test media must be reachable by headless Chromium sessions, which do
+  // not carry the dashboard session cookie. Keep this read-only and filename-safe.
+  app.get('/api/rumble/test-media/:file', (req, res) => {
+    const file = String(req.params.file || '').replace(/[^a-zA-Z0-9._-]/g, '');
+    const filePath = path.join(dirs.data, 'test-media', file);
+    if (!file || !fs.existsSync(filePath)) return res.status(404).json({ error: 'Not found' });
+    res.sendFile(filePath);
+  });
+
   const rumbleApi = createRumbleApi({ accounts, proxies, videos, sessions, gemini, bus, store });
   app.use('/api/rumble', auth.authenticateRequest.bind(auth), rumbleApi);
   app.use('/api', api);

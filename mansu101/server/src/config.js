@@ -28,6 +28,9 @@ export const config = {
   env: env.NODE_ENV || 'development',
   isProd: env.NODE_ENV === 'production',
   port: int(env.PORT, 4000),
+  // The dashboard is Rumble-first. The original SEO/Google module remains in
+  // the tree and can be re-enabled explicitly without touching its data.
+  legacySeoEnabled: bool(env.LEGACY_SEO_ENABLED, false),
   appPassword: env.APP_PASSWORD || 'visitor',
   appPasswordWeak: !env.APP_PASSWORD
     || env.APP_PASSWORD === 'visitor'
@@ -104,7 +107,9 @@ export const crawlerConfig = {
 };
 
 export const schedulerConfig = {
-  enabled: bool(env.SCHEDULER_ENABLED, true),
+  // SEO sync/audit jobs are part of the optional legacy module. No scheduler
+  // run is needed for Rumble account/session management.
+  enabled: bool(env.SCHEDULER_ENABLED, config.legacySeoEnabled),
   // Termux suspends background processes when the device sleeps, so a shorter
   // tick makes catch-up after a wake more timely without extra cost.
   tickMs: Math.max(10_000, int(env.SCHEDULER_TICK_MS, deploymentMode === 'termux' ? 60_000 : 30_000)),

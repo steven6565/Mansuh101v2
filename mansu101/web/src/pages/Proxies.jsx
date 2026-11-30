@@ -57,7 +57,7 @@ export default function Proxies() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title="Proxy Manager" description="Add, import, validate, and filter proxies." actions={
+      <SectionHeader title="Proxy Settings" description="Direct connection is the default. Add and validate proxies only when you choose to use one." actions={
         <>
           <button className="btn-secondary btn-sm" onClick={() => setBulkOpen(true)}>Bulk import</button>
           <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Plus size={13} /> Add proxy</button>

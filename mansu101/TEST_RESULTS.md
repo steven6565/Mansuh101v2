@@ -137,6 +137,25 @@ disabled and once with a real password login.
 | Mobile screenshot | **PASS** — `data/test-artifacts/mobile-dashboard.png` |
 
 ---
+## Correction pass — Rumble-first primary dashboard
+
+Additional verification after making Rumble the primary dashboard and moving
+SEO features into the optional legacy module:
+
+| Check | Result |
+| --- | --- |
+| Primary sidebar contains only Rumble pages | **PASS** |
+| Legacy SEO routes return `404` unless `LEGACY_SEO_ENABLED=true` | **PASS** |
+| Account create/update/delete with encrypted password | **PASS** |
+| Cross-origin Rumble write with authenticated cookie | **PASS** — `403` |
+| Video metadata extraction and manual playback | **PASS** |
+| Local 10-second playback reaches completion with JPEG preview | **PASS** |
+| Public test media endpoint reachable by headless Chromium | **PASS** |
+| Gemini key save/mask/persistence | **PASS** |
+| Gemini metadata generation endpoint validation | **PASS** — missing key returns `400` |
+| Network diagnostics structured checks | **PASS** |
+| Mobile viewport `390×844` | **PASS** |
+
 
 ## Not tested / blocked
 

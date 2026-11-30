@@ -13,7 +13,6 @@ import Accounts from './pages/Accounts.jsx';
 import Proxies from './pages/Proxies.jsx';
 import LiveScreens from './pages/LiveScreens.jsx';
 import Videos from './pages/Videos.jsx';
-import Analytics from './pages/Analytics.jsx';
 import AI from './pages/AI.jsx';
 import Logs from './pages/Logs.jsx';
 import SettingsPage from './pages/Settings.jsx';
@@ -26,7 +25,6 @@ const PAGES = {
   proxies: Proxies,
   live: LiveScreens,
   videos: Videos,
-  analytics: Analytics,
   ai: AI,
   logs: Logs,
   settings: SettingsPage,

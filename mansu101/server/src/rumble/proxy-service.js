@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { vault } from '../lib/vault.js';
+import { ValidationError } from '../lib/http.js';
 
 const KIND = 'rumbleProxy';
 
@@ -17,6 +18,22 @@ function normalizeType(type) {
   return ['http', 'https', 'socks4', 'socks5'].includes(value) ? value : 'http';
 }
 
+function normalizeHost(value) {
+  const host = String(value || '').trim();
+  if (!host) throw new ValidationError('Proxy host is required');
+  if (host.length > 255) throw new ValidationError('Proxy host is too long');
+  return host;
+}
+
+function normalizePort(value, { required = true } = {}) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    if (!required && (value === undefined || value === null || value === '')) return null;
+    throw new ValidationError('Proxy port must be a number between 1 and 65535');
+  }
+  return port;
+}
+
 export function createProxyService({ store, bus }) {
   return {
     async list() {
@@ -28,12 +45,14 @@ export function createProxyService({ store, bus }) {
       if (!doc) return null;
       return includeSecret ? doc : safeProxy(doc);
     },
-    async create(input) {
+    async create(input = {}) {
+      const host = normalizeHost(input.host);
+      const port = normalizePort(input.port);
       const doc = {
         id: id(),
         type: normalizeType(input.type),
-        host: String(input.host || '').trim(),
-        port: Number(input.port) || 0,
+        host,
+        port,
         username: input.username ? String(input.username).trim() : null,
         passwordEncrypted: input.password ? vault.encrypt(String(input.password)) : null,
         country: input.country || null,
@@ -52,12 +71,12 @@ export function createProxyService({ store, bus }) {
       bus.log(`PROXY ADDED — ${doc.host}:${doc.port} (${doc.type})`, { type: 'proxy' });
       return safeProxy(doc);
     },
-    async update(proxyId, input) {
+    async update(proxyId, input = {}) {
       const doc = await store.getEntity(KIND, proxyId);
-      if (!doc) throw new Error('Proxy not found');
+      if (!doc) throw new ValidationError('Proxy not found');
       if (input.type !== undefined) doc.type = normalizeType(input.type);
-      if (input.host !== undefined) doc.host = String(input.host).trim();
-      if (input.port !== undefined) doc.port = Number(input.port) || doc.port;
+      if (input.host !== undefined) doc.host = normalizeHost(input.host);
+      if (input.port !== undefined) doc.port = normalizePort(input.port);
       if (input.username !== undefined) doc.username = input.username ? String(input.username).trim() : null;
       if (input.password) doc.passwordEncrypted = vault.encrypt(String(input.password));
       if (input.country !== undefined) doc.country = input.country || null;
@@ -75,9 +94,11 @@ export function createProxyService({ store, bus }) {
     async importText(text, type = 'http') {
       const lines = String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
       const created = [];
+      const skipped = [];
       for (const line of lines) {
         // host:port or host:port:user:pass or URL
-        let host, port, username, password;
+        let host; let port; let username; let password;
+        let lineType = type;
         if (line.includes('://')) {
           try {
             const url = new URL(line);
@@ -85,8 +106,9 @@ export function createProxyService({ store, bus }) {
             port = Number(url.port) || (url.protocol.startsWith('https') ? 443 : 80);
             username = url.username ? decodeURIComponent(url.username) : null;
             password = url.password ? decodeURIComponent(url.password) : null;
-            type = url.protocol.replace(':', '');
+            lineType = url.protocol.replace(':', '');
           } catch {
+            skipped.push(line);
             continue;
           }
         } else {
@@ -96,20 +118,31 @@ export function createProxyService({ store, bus }) {
           username = parts[2] || null;
           password = parts[3] || null;
         }
-        if (!host || !port) continue;
-        const doc = await this.create({ type, host, port, username, password });
-        created.push(doc);
+        if (!host || !port) {
+          skipped.push(line);
+          continue;
+        }
+        try {
+          const doc = await this.create({ type: lineType, host, port, username, password });
+          created.push(doc);
+        } catch (error) {
+          skipped.push(`${line} (${error.message})`);
+        }
       }
-      bus.log(`PROXY IMPORT — ${created.length} proxies`, { type: 'proxy' });
-      return created;
+      bus.log(`PROXY IMPORT — ${created.length} created, ${skipped.length} skipped`, { type: 'proxy' });
+      return { created, skipped };
     },
     async importJson(items) {
       const created = [];
+      const skipped = [];
       for (const item of items || []) {
-        const doc = await this.create(item);
-        created.push(doc);
+        try {
+          created.push(await this.create(item));
+        } catch (error) {
+          skipped.push({ item, error: error.message });
+        }
       }
-      return created;
+      return { created, skipped };
     },
   };
 }

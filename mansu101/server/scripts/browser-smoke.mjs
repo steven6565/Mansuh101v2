@@ -16,7 +16,7 @@ import { findChromium } from '../src/engine/browser.js';
 
 const base = (process.env.MANSUH_TEST_URL || 'http://127.0.0.1:4000').replace(/\/+$/, '');
 const password = process.env.MANSUH_TEST_PASSWORD || '';
-const pages = ['dashboard', 'accounts', 'proxies', 'live', 'videos', 'analytics', 'ai', 'logs', 'settings', 'diagnostics', 'network'];
+const pages = ['dashboard', 'accounts', 'videos', 'live', 'proxies', 'ai', 'network', 'logs', 'settings'];
 const executablePath = findChromium();
 
 if (!executablePath) {

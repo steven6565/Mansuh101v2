@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 import { config } from '../config.js';
+import { ValidationError } from '../lib/http.js';
 import { vault } from '../lib/vault.js';
 
 const DRAFT_KIND = 'rumbleCommentDraft';
 const CONFIG_KIND = 'rumbleGeminiConfig';
 const CONFIG_ID = 'default';
+
+const FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+];
 
 function now() { return new Date().toISOString(); }
 
@@ -67,7 +76,7 @@ export function createGeminiService({ store, bus }) {
 
   async function callGemini(prompt, override = {}) {
     const { apiKey, model } = await resolveCredentials(override);
-    if (!apiKey) throw new Error('Missing API key. Configure Gemini first.');
+    if (!apiKey) throw new ValidationError('Missing API key. Configure Gemini first.');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const response = await fetchWithRetry(url, {
       method: 'POST',
@@ -178,15 +187,45 @@ export function createGeminiService({ store, bus }) {
     },
     async listModels() {
       const { apiKey } = await resolveCredentials();
-      if (!apiKey) return [];
+      if (!apiKey) return FALLBACK_MODELS;
       try {
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-        if (!response.ok) return [];
+        if (!response.ok) return FALLBACK_MODELS;
         const data = await response.json();
-        return (data.models || []).map((m) => m.name?.replace('models/', '')).filter(Boolean);
+        const remote = (data.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map((m) => m.name?.replace('models/', ''))
+          .filter(Boolean);
+        return remote.length ? remote : FALLBACK_MODELS;
       } catch {
-        return [];
+        return FALLBACK_MODELS;
       }
+    },
+    async generateMetadata({ title, description, topic } = {}) {
+      const seed = String(topic || title || description || '').trim();
+      if (!seed) throw new ValidationError('Provide a topic, title or description first.');
+      const prompt = [
+        'You help a human operator prepare metadata for their own authorized video.',
+        'Return strict JSON only, with keys: title, description, hashtags.',
+        'title: one clear, accurate headline under 90 characters.',
+        'description: 2-4 factual sentences that do not invent details.',
+        'hashtags: an array of 5-10 relevant hashtags, each starting with #.',
+        'Do not claim views, engagement, or facts that are not in the input.',
+        `Seed: ${seed}`,
+        title ? `Existing title: ${title}` : '',
+        description ? `Existing description: ${description}` : '',
+      ].filter(Boolean).join('\n');
+      const text = await callGemini(prompt);
+      const parsed = parseJson(text);
+      const hashtags = Array.isArray(parsed?.hashtags)
+        ? parsed.hashtags.map((tag) => String(tag).trim()).filter(Boolean).map((tag) => (tag.startsWith('#') ? tag : `#${tag}`)).slice(0, 12)
+        : [];
+      return {
+        title: String(parsed?.title || '').trim().slice(0, 120) || null,
+        description: String(parsed?.description || '').trim() || null,
+        hashtags,
+        raw: parsed ? null : text,
+      };
     },
     async analyzeVideo({ video, title, description }) {
       const resolvedTitle = title || video?.title || 'Untitled video';

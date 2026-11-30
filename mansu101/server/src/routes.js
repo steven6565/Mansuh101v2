@@ -100,13 +100,17 @@ export function createApi({
 
   // ── Bootstrap payload: everything the shell needs in one request ──────
   router.get('/bootstrap', asyncRoute(async (req, res) => {
-    const [siteList, integration, jobs, recentAudits, recentReports] = await Promise.all([
-      sites.list(),
-      google.loadIntegration(),
-      scheduler.list(),
-      store.listEntities('audit', { limit: 5 }),
-      reports.list({ limit: 5 }),
-    ]);
+    const legacy = config.legacySeoEnabled;
+    const [integration, jobs, recentAudits, recentReports] = legacy
+      ? await Promise.all([
+        google.loadIntegration(),
+        scheduler.list(),
+        store.listEntities('audit', { limit: 5 }),
+        reports.list({ limit: 5 }),
+      ])
+      : [null, [], [], []];
+    const siteList = legacy ? await sites.list() : [];
+
     res.json({
       app: {
         name: config.appName,
@@ -116,10 +120,19 @@ export function createApi({
         authDisabled: auth.disabled,
         retentionDays: config.retentionDays,
         timezone: schedulerConfig.timezone,
+        legacySeoEnabled: legacy,
+      },
+      legacySeo: {
+        enabled: legacy,
+        message: legacy
+          ? 'Legacy SEO workspace enabled.'
+          : 'The Google/Search Console/SEO module is retained as optional legacy code and is not mounted by default.',
       },
       integrations: {
-        google: google.publicIntegration(integration),
-        email: verifyEmail(),
+        google: legacy
+          ? google.publicIntegration(integration)
+          : { status: 'disabled', message: 'Legacy SEO module disabled.' },
+        email: legacy ? verifyEmail() : { ok: false, message: 'Legacy SEO module disabled.' },
         vault: vault.status(),
       },
       profiles: Object.entries(BROWSER_PROFILES).map(([id, profile]) => ({
@@ -141,6 +154,25 @@ export function createApi({
       },
     });
   }));
+
+  // ── Optional legacy SEO module ────────────────────────────────────────
+  // Existing SEO data is never deleted, but the Google/Search Console routes
+  // are not exposed unless the operator explicitly opts in.
+  const LEGACY_SEO_PREFIXES = [
+    '/sites', '/keywords', '/audits', '/campaigns', '/content', '/reports',
+    '/jobs', '/integrations/google',
+  ];
+  router.use((req, res, next) => {
+    if (config.legacySeoEnabled) return next();
+    const pathOnly = req.path;
+    if (LEGACY_SEO_PREFIXES.some((prefix) => pathOnly === prefix || pathOnly.startsWith(`${prefix}/`))) {
+      return res.status(404).json({
+        error: 'Legacy SEO module is disabled. Set LEGACY_SEO_ENABLED=true in .env to mount it.',
+        legacySeoEnabled: false,
+      });
+    }
+    return next();
+  });
 
   // ── Sites ─────────────────────────────────────────────────────────────
   router.get('/sites', asyncRoute(async (req, res) => {

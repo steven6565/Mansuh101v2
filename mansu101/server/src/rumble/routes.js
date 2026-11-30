@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { config, dirs, securityConfig } from '../config.js';
 import { asyncRoute, asString, asInt, ValidationError, originGuard, createRateLimiter } from '../lib/http.js';
@@ -35,6 +36,7 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
     res.json({ account: await accounts.update(req.params.id, req.body ?? {}) });
   }));
   router.delete('/accounts/:id', asyncRoute(async (req, res) => {
+    await sessions.stopByAccount(req.params.id).catch(() => {});
     const ok = await accounts.remove(req.params.id);
     if (!ok) return res.status(404).json({ error: 'Account not found' });
     res.json({ ok: true });
@@ -64,10 +66,10 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   router.post('/proxies/import', asyncRoute(async (req, res) => {
     const text = req.body?.text;
     const items = req.body?.items;
-    let created = [];
-    if (Array.isArray(items)) created = await proxies.importJson(items);
-    else created = await proxies.importText(String(text || ''), req.body?.type || 'http');
-    res.json({ proxies: created, count: created.length });
+    const result = Array.isArray(items)
+      ? await proxies.importJson(items)
+      : await proxies.importText(String(text || ''), req.body?.type || 'http');
+    res.json({ proxies: result.created, created: result.created, skipped: result.skipped, count: result.created.length });
   }));
   router.post('/proxies/:id/check', asyncRoute(async (req, res) => {
     const proxy = await proxies.get(req.params.id, { includeSecret: true });
@@ -110,6 +112,8 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
     res.json({ video });
   }));
   router.patch('/videos/:id', asyncRoute(async (req, res) => {
+    const existing = await videos.get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Video not found' });
     res.json({ video: await videos.update(req.params.id, req.body ?? {}) });
   }));
   router.delete('/videos/:id', asyncRoute(async (req, res) => {
@@ -148,6 +152,9 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   router.post('/sessions/:id/resume', asyncRoute(async (req, res) => {
     res.json({ session: await sessions.resume(req.params.id) });
   }));
+  router.post('/sessions/:id/play', asyncRoute(async (req, res) => {
+    res.json({ session: await sessions.play(req.params.id) });
+  }));
   router.post('/sessions/:id/restart', asyncRoute(async (req, res) => {
     const session = await sessions.restart(req.params.id);
     res.json({ session });
@@ -155,6 +162,7 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   router.get('/sessions/:id/preview', asyncRoute(async (req, res) => {
     const filePath = sessions.previewPath(req.params.id);
     if (!filePath || !fs.existsSync(filePath)) return res.status(404).json({ error: 'Preview not available' });
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.type('jpeg');
     res.sendFile(filePath);
   }));
@@ -177,6 +185,16 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   }));
   router.get('/ai/models', asyncRoute(async (req, res) => {
     res.json({ models: await gemini.listModels() });
+  }));
+
+  router.post('/ai/generate-metadata', asyncRoute(async (req, res) => {
+    const video = req.body?.videoId ? await videos.get(req.body.videoId) : null;
+    const metadata = await gemini.generateMetadata({
+      topic: req.body?.topic,
+      title: req.body?.title || video?.title,
+      description: req.body?.description || video?.description,
+    });
+    res.json({ metadata });
   }));
 
   router.post('/ai/analyze', asyncRoute(async (req, res) => {
@@ -204,7 +222,20 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   // Overview
   router.get('/settings', asyncRoute(async (req, res) => {
     const settings = await store.getEntity('rumbleAppSettings', 'default') || {};
-    res.json({ settings: { ...settings, effectiveBrowserPath: findChromium() } });
+    res.json({
+      settings: { ...settings, effectiveBrowserPath: findChromium() },
+      runtime: {
+        mode: config.mode,
+        host: config.host,
+        port: config.port,
+        platform: process.platform,
+        arch: process.arch,
+        node: process.version,
+        legacySeoEnabled: config.legacySeoEnabled,
+        browserHeadless: config.browserHeadless,
+        maxSessions: config.maxSessions,
+      },
+    });
   }));
   router.post('/settings', asyncRoute(async (req, res) => {
     const current = await store.getEntity('rumbleAppSettings', 'default') || { id: 'default', createdAt: new Date().toISOString() };
@@ -245,36 +276,141 @@ export function createRumbleApi({ accounts, proxies, videos, sessions, gemini, b
   router.get('/network', asyncRoute(async (req, res) => {
     const started = Date.now();
     const checks = {};
+    const failures = [];
+
+    const record = (key, value) => {
+      checks[key] = value;
+      if (value && value.ok === false) failures.push({ key, ...value });
+    };
+
     // DNS
     try {
       const dns = await import('node:dns/promises');
-      await dns.lookup('google.com');
-      checks.dns = { ok: true };
+      const addresses = await dns.lookup('rumble.com', { all: true });
+      record('dns', { ok: addresses.length > 0, host: 'rumble.com', addresses: addresses.slice(0, 4).map((a) => a.address) });
     } catch (error) {
-      checks.dns = { ok: false, error: error.message };
+      record('dns', {
+        ok: false,
+        host: 'rumble.com',
+        error: error.message,
+        errorType: error.code === 'ENOTFOUND' ? 'dns-not-found' : 'dns-error',
+        hint: error.code === 'ENOTFOUND'
+          ? 'The device could not resolve rumble.com. Check DNS, VPN or private DNS settings.'
+          : 'DNS lookup failed. Check the local network configuration.',
+      });
     }
-    // Internet HTTPS
+
+    // Direct HTTPS
     try {
-      const response = await fetch('https://www.google.com', { signal: AbortSignal.timeout(8000) });
-      checks.internet = { ok: response.ok, status: response.status };
+      const response = await fetch('https://www.google.com/generate_204', { signal: AbortSignal.timeout(8000), redirect: 'manual' });
+      record('internet', { ok: response.status > 0, status: response.status, url: 'https://www.google.com/generate_204' });
     } catch (error) {
-      checks.internet = { ok: false, error: error.message };
+      const isReset = /ECONNRESET|reset/i.test(error.message);
+      const isTimeout = /timeout|aborted/i.test(error.message);
+      record('internet', {
+        ok: false,
+        error: error.message,
+        errorType: isReset ? 'connection-reset' : isTimeout ? 'timeout' : 'network-error',
+        hint: isReset
+          ? 'The TLS or HTTP connection was reset. The network may block this request; the application did not close it.'
+          : isTimeout
+            ? 'The request timed out. Check the connection or try a proxy in Proxy Settings.'
+            : 'No direct internet connection was detected.',
+      });
     }
+
+    // TCP reachability to Rumble
+    await new Promise((resolve) => {
+      const startedTcp = Date.now();
+      const socket = net.connect({ host: 'rumble.com', port: 443 });
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        record('rumbleTcp', { ...value, latencyMs: Date.now() - startedTcp });
+        resolve();
+      };
+      socket.setTimeout(8000);
+      socket.once('connect', () => finish({ ok: true, host: 'rumble.com', port: 443 }));
+      socket.once('timeout', () => finish({
+        ok: false,
+        host: 'rumble.com',
+        port: 443,
+        error: 'TCP connection timed out',
+        errorType: 'timeout',
+        hint: 'Port 443 did not answer. A firewall, VPN or proxy may be blocking it.',
+      }));
+      socket.once('error', (error) => finish({
+        ok: false,
+        host: 'rumble.com',
+        port: 443,
+        error: error.message,
+        errorType: error.code === 'ECONNRESET' ? 'connection-reset' : error.code === 'ENOTFOUND' ? 'dns-not-found' : 'network-error',
+        hint: error.code === 'ECONNRESET'
+          ? 'The TCP connection was reset by the network path, not by the dashboard.'
+          : 'The host could not be reached directly.',
+      }));
+    });
+
     // Chromium
-    const { findChromium } = await import('../engine/browser.js');
-    checks.chromium = { ok: Boolean(findChromium()), path: findChromium() };
-    // Gemini
-    checks.gemini = { configured: await gemini.configured() };
-    if (checks.gemini.configured) {
-      const test = await gemini.testConnection();
-      checks.gemini.ok = test.ok;
-      checks.gemini.message = test.message;
-    }
+    const chromiumPath = findChromium();
+    checks.chromium = {
+      ok: Boolean(chromiumPath),
+      path: chromiumPath,
+      message: chromiumPath
+        ? 'Chromium is available for browser sessions.'
+        : 'Chromium is not installed or the configured path is invalid. Non-browser features still work.',
+    };
+    if (!chromiumPath) failures.push({ key: 'chromium', ...checks.chromium });
+
+    // Gemini (do not call the live API on every diagnostics load)
+    checks.gemini = { configured: await gemini.configured(), model: await gemini.model() };
+
     // Proxies
     const proxyList = await proxies.list();
-    checks.proxies = proxyList.map((p) => ({ id: p.id, host: p.host, port: p.port, status: p.status, latencyMs: p.latencyMs }));
-    checks.direct = { ok: checks.internet?.ok === true };
-    res.json({ checks, responseTimeMs: Date.now() - started, at: new Date().toISOString() });
+    checks.proxies = proxyList.map((p) => ({
+      id: p.id,
+      host: p.host,
+      port: p.port,
+      type: p.type,
+      status: p.status,
+      latencyMs: p.latencyMs,
+      lastCheckedAt: p.lastCheckedAt,
+      lastError: p.lastError || null,
+    }));
+
+    // Optional ad-hoc proxy check
+    let proxyTest = null;
+    if (req.query.proxyId) {
+      const proxy = await proxies.get(String(req.query.proxyId), { includeSecret: true });
+      if (!proxy) return res.status(404).json({ error: 'Proxy not found' });
+      proxyTest = await checkProxy(proxy);
+      checks.proxyTest = proxyTest;
+    }
+
+    const directOk = checks.dns?.ok === true && checks.internet?.ok === true && checks.rumbleTcp?.ok === true;
+    checks.direct = {
+      ok: directOk,
+      note: directOk
+        ? 'Direct connection works. No proxy is required.'
+        : 'Direct connection is incomplete. Review the failed checks; a proxy is optional.',
+    };
+
+    res.json({
+      checks,
+      summary: {
+        ok: failures.length === 0 && directOk,
+        failures,
+        directOk,
+        note: directOk
+          ? 'Direct connection works without a proxy.'
+          : 'External connectivity is restricted. The dashboard is still running locally.',
+      },
+      proxyTest,
+      responseTimeMs: Date.now() - started,
+      at: new Date().toISOString(),
+    });
   }));
 
   return router;

@@ -14,7 +14,7 @@ export default function Logs() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title="Session Logs" description="Activity and error events." />
+      <SectionHeader title="Activity Logs" description="Activity and error events." />
       {events.length === 0 ? (
         <EmptyState title="No events" description="Events will appear here." />
       ) : (

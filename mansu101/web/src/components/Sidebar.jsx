@@ -30,29 +30,28 @@ export const NAV_GROUPS = [
     items: [{ id: 'dashboard', label: 'Dashboard', icon: Dashboard }],
   },
   {
-    label: 'Accounts',
+    label: 'Rumble',
     items: [
       { id: 'accounts', label: 'Account Manager', icon: Users },
-      { id: 'proxies', label: 'Proxy Manager', icon: Globe },
-    ],
-  },
-  {
-    label: 'Playback',
-    items: [
+      { id: 'videos', label: 'Video Manager', icon: Play },
       { id: 'live', label: 'Live Screens', icon: Eye },
-      { id: 'videos', label: 'Video Library', icon: Play },
-      { id: 'analytics', label: 'Playback Analytics', icon: Chart },
+      { id: 'proxies', label: 'Proxy Settings', icon: Globe },
     ],
   },
   {
-    label: 'Tools',
+    label: 'AI',
+    items: [{ id: 'ai', label: 'Gemini AI', icon: Sparkles }],
+  },
+  {
+    label: 'Diagnostics',
     items: [
-      { id: 'ai', label: 'Gemini AI', icon: Sparkles },
-      { id: 'logs', label: 'Session Logs', icon: Activity },
-      { id: 'settings', label: 'Settings', icon: Settings },
-      { id: 'diagnostics', label: 'Diagnostics', icon: Server },
-      { id: 'network', label: 'Network', icon: Globe },
+      { id: 'network', label: 'Network Diagnostics', icon: Server },
+      { id: 'logs', label: 'Activity Logs', icon: Activity },
     ],
+  },
+  {
+    label: 'System',
+    items: [{ id: 'settings', label: 'Settings', icon: Settings }],
   },
 ];
 
