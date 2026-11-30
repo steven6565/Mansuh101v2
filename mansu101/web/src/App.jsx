@@ -6,6 +6,7 @@ import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import { Logomark } from './components/Brand.jsx';
 import { Toasts, ErrorState } from './components/ui.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 import Dashboard from './pages/Dashboard.jsx';
 import Accounts from './pages/Accounts.jsx';
@@ -175,8 +176,10 @@ export default function App() {
   if (auth === 'none') return <Login onSuccess={() => setAuth('authenticated')} />;
 
   return (
-    <AppProvider onUnauthorized={handleUnauthorized}>
-      <Shell />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider onUnauthorized={handleUnauthorized}>
+        <Shell />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

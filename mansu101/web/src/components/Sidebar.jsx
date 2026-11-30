@@ -3,6 +3,9 @@ import { Brand } from './Brand.jsx';
 import {
   Dashboard,
   Search,
+  Globe,
+  Eye,
+  Play,
   Chart,
   Sparkles,
   ClipboardCheck,
@@ -11,11 +14,13 @@ import {
   Clock,
   Plug,
   Settings,
+  Server,
   Activity,
   Menu,
   X,
   ChevronRight,
   Shield,
+  Users,
 } from './Icons.jsx';
 import { useApp } from '../store.jsx';
 
