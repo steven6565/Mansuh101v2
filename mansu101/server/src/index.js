@@ -281,6 +281,16 @@ async function main() {
   const maintenanceTimer = setInterval(maintenance, 6 * 60 * 60 * 1000);
   maintenanceTimer.unref?.();
 
+  app.use((error, req, res, next) => {
+    const status = Number(error?.status) || 500;
+    bus.log(`API ERROR ${status} ${req.method} ${req.path} — ${error?.message || error}`, {
+      type: 'api',
+      level: 'error',
+    });
+    if (res.headersSent) return next(error);
+    res.status(status).json({ error: error?.message || 'Internal server error' });
+  });
+
   server.listen(config.port, config.host, () => {
     const shown = config.host === '0.0.0.0' || config.host === '::' ? '0.0.0.0' : config.host;
     bus.log(`DASHBOARD READY — ${config.mode} mode · http://${shown}:${config.port}`, {
